@@ -5,3 +5,7 @@ __pycache__/
 .env
 .streamlit/secrets.toml
 .venv/
+
+# Cache das consultas ao TMDB (streaming.py)
+app/.cache_tmdb.json
+app/.cache_tmdb.tmp
