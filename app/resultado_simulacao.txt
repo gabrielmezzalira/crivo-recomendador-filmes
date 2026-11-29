@@ -1,0 +1,11 @@
+                                     perfil      modo  candidatos  aceites/20 (média)   dp  sugestões até 1º aceite (mediana)
+         Filtros soltos; gosta só de Terror com Bayes       28160                5.33 2.63                                4.0
+         Filtros soltos; gosta só de Terror sem Bayes       28160                2.57 1.19                               10.0
+        Ação/Ficção; gosta só de anos 80-90 com Bayes        7041               12.40 2.42                                3.0
+        Ação/Ficção; gosta só de anos 80-90 sem Bayes        7041                7.10 1.21                                4.0
+Entretenimento; gosta de Comédia ou Romance com Bayes        4474               12.90 2.82                                2.0
+Entretenimento; gosta de Comédia ou Romance sem Bayes        4474                8.83 1.42                                5.0
+ Drama; gosta de obra-prima recente (2000+) com Bayes       18457               13.00 2.23                                3.0
+ Drama; gosta de obra-prima recente (2000+) sem Bayes       18457                5.67 1.40                                3.0
+              Controle: aceita 30% ao acaso com Bayes       33125                5.87 1.91                                3.0
+              Controle: aceita 30% ao acaso sem Bayes       33125                5.87 1.91                                3.0

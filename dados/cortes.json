@@ -1,0 +1,65 @@
+{
+  "descricao": "Cortes do recomendador Crivo, calculados em analise.ipynb sobre filmes_limpos.csv",
+  "n_filmes": 33462,
+  "weighted_rating": {
+    "formula": "WR = v/(v+m)*R + m/(v+m)*C",
+    "C_nota_media": 6.1552,
+    "m_votos": 12750.0,
+    "m_criterio": "P75 dos votos",
+    "m_alternativos": {
+      "P50": 2200.0,
+      "P75": 12750.0,
+      "P90": 66000.0
+    }
+  },
+  "obra_prima": {
+    "regra": "wr >= wr_p90 OR (indicado_oscar AND wr >= wr_p75_com_oscar)",
+    "percentis_calculados_em": "filmes qualificados (votos >= m_votos)",
+    "n_qualificados": 8366,
+    "wr_p90": 7.474,
+    "wr_p75_com_oscar": 7.0301,
+    "alternativa_wr_p90_base_inteira": 6.7738,
+    "indicado_oscar": "oscars > 0 (coluna conta indicacoes ao Oscar)",
+    "n_filmes": 1203
+  },
+  "entretenimento": {
+    "regra": "votos >= votos_q3 AND nota_q1 <= nota_imdb <= nota_q3",
+    "votos_q3": 12750.0,
+    "nota_q1": 5.5,
+    "nota_q3": 7.0,
+    "n_filmes": 4607
+  },
+  "duracao_min": {
+    "q1": 90.0,
+    "mediana": 98.0,
+    "q3": 110.0,
+    "faixas": {
+      "curto": "<= 90",
+      "medio": "90 < d <= 110",
+      "longo": "> 110"
+    }
+  },
+  "percentis_nota": {
+    "p10": 4.6,
+    "p25": 5.5,
+    "p50": 6.3,
+    "p75": 7.0,
+    "p90": 7.5
+  },
+  "percentis_votos": {
+    "p10": 163.0,
+    "p25": 517.0,
+    "p50": 2200.0,
+    "p75": 12750.0,
+    "p90": 66000.0
+  },
+  "percentis_wr": {
+    "p10": 5.9494,
+    "p25": 6.1125,
+    "p50": 6.1614,
+    "p75": 6.3236,
+    "p80": 6.4213,
+    "p90": 6.7738,
+    "p95": 7.1507
+  }
+}
