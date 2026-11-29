@@ -5,7 +5,7 @@ Rodar (da pasta app/):   streamlit run app.py
 
 Fluxo:
   1. Barra lateral: perguntas (gênero, década, tempo disponível, obra-prima ou
-     entretenimento; streaming só aparece se houver TMDB_API_KEY).
+     entretenimento; streaming só aparece com TMDB_READ_TOKEN ou TMDB_API_KEY).
   2. "Começar" cria uma Sessao (recomendador.py) com os filtros.
   3. Um filme por vez, com a justificativa estatística.
   4. "Aceito" / "Quero outro" -> atualização bayesiana (bayes.py) -> próximo.
@@ -27,8 +27,27 @@ def base():
     return dados.carregar_base()
 
 
+@st.cache_resource(show_spinner=False)
+def _servico_streaming():
+    """Cliente TMDB + cache em disco (um por servidor)."""
+    return streaming.Streaming()
+
+
+def servico_streaming():
+    """None se não houver credencial (checado a cada execução, sem ficar preso no cache)."""
+    return _servico_streaming() if streaming.disponivel() else None
+
+
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def lista_streamings() -> list[str]:
+    return servico_streaming().lista_provedores()
+
+
 df, cortes, pct = base()
 ss = st.session_state
+srv = servico_streaming()
+if ss.get("streaming_off"):  # credencial recusada nesta sessão
+    srv = None
 
 # ---------------------------------------------------------------------------
 # Barra lateral: perguntas
@@ -48,15 +67,24 @@ with st.sidebar:
         tipo = st.radio("Obra-prima ou entretenimento?",
                         ["Tanto faz", "Obra-prima", "Entretenimento"], horizontal=False)
         meus_streamings = []
-        if streaming.disponivel():
-            meus_streamings = st.multiselect("Quais streamings você assina?",
-                                             streaming.PROVEDORES_COMUNS)
+        if srv is not None:
+            try:
+                opcoes = lista_streamings()
+            except streaming.ErroCredencial:
+                ss.streaming_off, srv, opcoes = True, None, []
+            if srv is not None:
+                meus_streamings = st.multiselect("Quais streamings você assina?", opcoes,
+                                                 placeholder="Qualquer um (não filtra)")
         with st.expander("Ajuste avançado"):
             lam = st.slider("λ: peso do seu histórico vs. qualidade (WR)", 0.0, 5.0, 2.0, 0.5,
                             help="0 = ranking só pela nota ponderada; maior = aprende mais rápido.")
         comecar = st.form_submit_button("Começar", type="primary", width="stretch")
-    if not streaming.disponivel():
-        st.caption("Filtro por streaming desativado (falta a chave TMDB_API_KEY).")
+    if srv is None:
+        motivo = ("o TMDB recusou a credencial" if ss.get("streaming_off")
+                  else "defina TMDB_READ_TOKEN ou TMDB_API_KEY")
+        st.caption(f"Streaming indisponível ({motivo}). O resto do app funciona normalmente.")
+    else:
+        st.caption("Dados de streaming: JustWatch, via TMDB.")
 
     with st.expander("Como as categorias foram definidas"):
         st.markdown(
@@ -77,11 +105,18 @@ Fonte dos cortes: `{cortes['fonte']}`
 if comecar:
     categoria = {"Obra-prima": "obra-prima", "Entretenimento": "entretenimento"}.get(tipo)
     ids = None
-    if meus_streamings:
+    if meus_streamings and srv is not None:
         pre = dados.filtrar(df, generos, decadas, None if sem_limite else duracao, categoria)
         topo = pre.sort_values("wr", ascending=False)["id"]
-        with st.spinner("Consultando streamings no TMDB (até 200 filmes)..."):
-            ids = streaming.filtrar_ids(topo, meus_streamings)
+        try:
+            with st.spinner("Consultando streamings no TMDB (até 200 filmes; depois fica em cache)..."):
+                ids, n_desc = srv.filtrar_ids(topo, meus_streamings)
+            if n_desc:
+                st.toast(f"{n_desc} filmes não puderam ser checados no TMDB e ficaram de fora.")
+        except streaming.ErroCredencial:
+            ss.streaming_off = True
+            st.toast("O TMDB recusou a credencial: seguindo sem filtro de streaming.")
+            ids = None
     ss.sessao = Sessao(df, pct, cortes, generos=generos, decadas=decadas,
                        duracao_max=None if sem_limite else duracao,
                        categoria=categoria, lam=lam, ids_permitidos=ids)
@@ -129,6 +164,15 @@ with col_card:
             m2.metric("Votos", f"{f['votos']:,}".replace(",", "."))
             m3.metric("WR", f"{f['wr']:.2f}".replace(".", ","))
             st.markdown(f"Categoria: **{f['categoria']}**")
+            if srv is not None:
+                try:
+                    onde = srv.provedores(f["id"])
+                except streaming.ErroCredencial:
+                    onde = None
+                if onde is not None:
+                    st.caption("Onde assistir (BR): " + (", ".join(onde) or
+                               "não está em streaming por assinatura agora")
+                               + " · dados JustWatch via TMDB")
             st.info(s.justificativa(f), icon="📊")
             st.markdown(f"[Ver no IMDb](https://www.imdb.com/title/{f['id']}/)")
         b1, b2 = st.columns(2)

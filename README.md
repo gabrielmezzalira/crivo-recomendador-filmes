@@ -68,7 +68,15 @@ streamlit run app.py        # abre em http://localhost:8501
 python simular.py           # usuários simulados: com Bayes x sem Bayes (~40 s)
 ```
 
-O filtro por streaming é opcional e precisa de uma chave da API do TMDB na variável de ambiente `TMDB_API_KEY` (`export TMDB_API_KEY=...`). **Nunca coloque a chave no código nem faça commit dela.** Sem a chave, o app funciona normalmente sem essa pergunta.
+**Filtro de streaming (opcional).** Usa a API do TMDB para saber em quais streamings do Brasil cada filme está. Crie uma conta em [themoviedb.org](https://www.themoviedb.org/), gere a credencial em *Configurações → API* e exporte o **Token de Leitura da API** (o longo, que começa com `eyJ`) antes de rodar:
+
+```bash
+export TMDB_READ_TOKEN='seu_token'          # macOS/Linux
+# $env:TMDB_READ_TOKEN = 'seu_token'        # Windows (PowerShell)
+cd app && streamlit run app.py
+```
+
+A "Chave da API" (v3, a curta) também funciona, pela variável `TMDB_API_KEY`; se as duas existirem, vale o token. **Nunca coloque a credencial no código, no README nem em commit.** Sem ela, o app mostra "Streaming indisponível" e funciona normalmente sem essa pergunta. As consultas ficam em cache em `app/.cache_tmdb.json` (ignorado pelo git, válido por 7 dias); detalhes em `app/README.md`.
 
 ## Principais números
 
@@ -90,6 +98,6 @@ Detalhes em `notebooks/analise.ipynb`, `docs/resumo_relatorio.md` e `app/README.
 - **A base não é uma amostra aleatória.** São os ~500 filmes mais populares de cada ano segundo o IMDb. Filmes pouco conhecidos ficam de fora, e as conclusões valem para filmes populares, não para "todos os filmes".
 - **Votos corrigidos.** O scraping original inflou em 10x os votos exibidos com casa decimal ("3.3K" virou 33.000). 10.830 filmes foram corrigidos cruzando o `id` com o arquivo oficial `title.ratings.tsv.gz` do IMDb, versão de **27/11/2026**. Os votos continuam na escala da data da coleta (não foram atualizados), e 69 filmes ficaram marcados como `votos_incerto` (excluídos dos testes).
 - **`oscars` conta indicações, não vitórias.** A variável usada na análise é "indicado ao Oscar" (`oscars > 0`).
-- **Filtro de streaming pendente.** O módulo `app/streaming.py` (TMDB, watch providers do Brasil) só é ativado com `TMDB_API_KEY` e ainda não foi testado contra a API real.
+- **Filtro de streaming.** Depende do TMDB, que repassa dados do JustWatch: a disponibilidade é a do momento da consulta (cache de até 7 dias) e pode ter erros ou atrasos em relação ao catálogo real. Só os 200 candidatos com maior WR são consultados a cada sessão, então o filtro restringe a fila a esses filmes. Conta só assinatura e serviços gratuitos (aluguel e compra ficam de fora), e canais vendidos dentro de outra loja (ex.: "Amazon Channel") não aparecem na lista de escolha. Filmes que o TMDB não respondeu após 4 tentativas saem do filtro e o app avisa quantos foram. O código foi testado com respostas simuladas da API (`app/test_streaming.py`).
 - **Parâmetros do Bayes** (λ = 2, priori Beta(1, 1)) foram escolhidos a olho e validados apenas com usuários simulados, não com pessoas reais.
 - 337 filmes sem gênero ficam fora do recomendador; `win`, `budget` e as colunas de bilheteria foram descartadas por estarem vazias ou muito incompletas.

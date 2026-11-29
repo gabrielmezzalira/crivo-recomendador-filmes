@@ -13,7 +13,8 @@ streamlit run app.py          # abre em http://localhost:8501
 python simular.py             # testes com perfis simulados (~40 s)
 ```
 A base é lida de `../dados/filmes_limpos.csv`; para outro caminho, defina `CRIVO_CSV`.
-Filtro de streaming (opcional): `export TMDB_API_KEY=...` antes de rodar.
+Filtro de streaming (opcional): `export TMDB_READ_TOKEN='...'` antes de rodar (ver abaixo).
+Testes do módulo de streaming, sem rede: `python -m pytest test_streaming.py -q`.
 
 ## Arquivos
 | Arquivo | O que faz |
@@ -23,13 +24,14 @@ Filtro de streaming (opcional): `export TMDB_API_KEY=...` antes de rodar.
 | `estatistica.py` | WR, **cortes** de obra-prima/entretenimento e percentis por gênero. Lê `../dados/cortes.json` (gerado pela análise); sem ele, calcula cortes provisórios. |
 | `bayes.py` | Modelo Beta–Bernoulli das preferências e reordenação (fórmula abaixo). |
 | `recomendador.py` | Sessão: filtros + ranking + próxima sugestão + justificativa em uma frase. |
-| `streaming.py` | **Módulo opcional** (TMDB, watch providers BR). Desligado sem chave; não testado contra a API real. |
+| `streaming.py` | **Módulo opcional** (TMDB, watch providers BR): cliente com novas tentativas, cache em disco e filtro. Desligado sem credencial. |
+| `test_streaming.py` | 15 testes do `streaming.py` com respostas simuladas da API (sem rede, sem chave). |
 | `simular.py` | Usuários-robô para testar o sistema; saída em `resultado_simulacao.txt`. |
 
 ## Fluxo
 1. **Perguntas**: gênero (um ou mais; vazio = qualquer), década (idem), tempo
    disponível (duração ≤ limite), obra-prima / entretenimento / tanto faz,
-   streamings (só com chave do TMDB). Esses são filtros **duros**.
+   streamings (só com credencial do TMDB). Esses são filtros **duros**.
 2. **Ranking inicial**: z(WR) entre os candidatos que passaram nos filtros.
 3. **Sugestão** do 1º da fila, com justificativa estatística, por exemplo:
    > Nota 8,2 supera 99% dos 4.049 filmes de Terror da base, com 488 mil votos
@@ -39,6 +41,44 @@ Filtro de streaming (opcional): `export TMDB_API_KEY=...` antes de rodar.
    Depois de algumas respostas, a frase ganha o motivo bayesiano
    ("subiu na fila porque você aceita gênero Ficção científica 1,3x mais que a média").
 4. **Aceito / Quero outro** → atualização bayesiana → reordenação → próximo filme.
+
+## Filtro de streaming (TMDB)
+
+**Configurar.** Em themoviedb.org → *Configurações → API*, copie o **Token de
+Leitura da API** (v4, começa com `eyJ`) e exporte no terminal onde vai rodar o app:
+
+```bash
+export TMDB_READ_TOKEN='seu_token'      # macOS/Linux (vale só para esse terminal)
+$env:TMDB_READ_TOKEN = 'seu_token'      # Windows (PowerShell)
+streamlit run app.py
+```
+
+Alternativa: a "Chave da API" (v3) em `TMDB_API_KEY`. O token é preferido porque
+vai no cabeçalho `Authorization`, não na URL. Para não digitar toda vez, coloque o
+`export` no `~/.zshrc`/`~/.bashrc` (nunca em arquivo do repositório). Credencial
+nunca entra no código nem em commit.
+
+**Como funciona.** Com a credencial, a barra lateral pergunta "Quais streamings você
+assina?" (lista do próprio TMDB para o Brasil). Ao clicar em Começar, o app pega os
+200 candidatos de maior WR que passaram nos outros filtros e, para cada um, faz
+`/find/{id do IMDb}` → `/movie/{id}/watch/providers` e lê `results.BR`. Conta
+`flatrate` (assinatura), `free` e `ads`; aluguel e compra não contam. Variantes como
+"Netflix Standard with Ads" viram "Netflix". O card do filme mostra "Onde assistir (BR)"
+com a atribuição "dados JustWatch via TMDB".
+
+| Situação | Comportamento |
+|---|---|
+| Sem `TMDB_READ_TOKEN`/`TMDB_API_KEY` | "Streaming indisponível"; o resto do app funciona. |
+| Credencial recusada (HTTP 401) | Mesmo aviso, com o motivo; a sessão segue sem filtro. |
+| Limite de taxa (HTTP 429) | Espera o `Retry-After` (máx. 30 s) e tenta de novo, até 4 vezes. |
+| Erro 5xx ou de rede | Novas tentativas com espera de 0,5 s, 1 s, 2 s. |
+| Filme falhou nas 4 tentativas | Fica fora do filtro, não vai para o cache; o app avisa quantos. |
+| Filme não existe no TMDB / sem streaming no BR | Lista vazia (fica fora do filtro). |
+
+**Cache.** `app/.cache_tmdb.json` (ignorado pelo git; outro caminho com
+`CRIVO_TMDB_CACHE`), validade de 7 dias. A primeira busca faz até 400 chamadas
+(8 em paralelo); as seguintes com os mesmos filmes não fazem nenhuma. Apague o
+arquivo para forçar a atualização.
 
 ## Estatística usada
 **Nota ponderada (WR, fórmula do IMDb Top 250)**
@@ -107,6 +147,7 @@ Começar, 2 recusas e 2 aceites, sem erros (`screenshot_app.png`).
 - As perguntas são filtros duros; o Bayes atua **dentro** do conjunto filtrado
   (se você escolheu só 1980, a década não tem o que aprender).
 - 337 filmes sem gênero ficam fora do recomendador.
-- Streaming: consulta só os 200 melhores por WR (limite da API); sem chave, não
-  foi testado. Exibir "Dados de streaming: JustWatch" se for usado.
+- Streaming: consulta só os 200 melhores por WR a cada sessão, então com o filtro
+  a fila fica restrita a esses filmes. Os dados são do JustWatch via TMDB (podem
+  atrasar em relação ao catálogo real) e foram testados com respostas simuladas.
 - Votos são os da data da coleta (ver `../docs/limpeza.md`).
