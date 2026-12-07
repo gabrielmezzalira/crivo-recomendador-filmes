@@ -33,11 +33,15 @@ docs/
 
 ## Como reproduzir
 
-Requisitos: Python 3.10+.
+Requisitos: Python 3.10+. Da raiz do repositório, crie e ative um ambiente virtual antes de instalar:
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate                   # macOS/Linux; no Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+Com o ambiente ativo, o terminal mostra `(.venv)` no começo da linha. Em cada terminal novo, rode o `source .venv/bin/activate` de novo; sem ele aparece `streamlit: command not found`. Se isso acontecer, dá para chamar o Python do ambiente direto: `../.venv/bin/python -m streamlit run app.py` (de dentro de `app/`).
 
 **1. Limpeza** (opcional: `dados/filmes_limpos.csv` já está no repositório)
 
@@ -77,7 +81,16 @@ export TMDB_READ_TOKEN='seu_token'          # macOS/Linux
 cd app && streamlit run app.py
 ```
 
-A "Chave da API" (v3, a curta) também funciona, pela variável `TMDB_API_KEY`; se as duas existirem, vale o token. **Nunca coloque a credencial no código, no README nem em commit.** Sem ela, o app mostra "Streaming indisponível" e funciona normalmente sem essa pergunta. As consultas ficam em cache em `app/.cache_tmdb.json` (ignorado pelo git, válido por 7 dias); detalhes em `app/README.md`.
+A "Chave da API" (v3, a curta) também funciona, pela variável `TMDB_API_KEY`; se as duas existirem, vale o token. **Nunca coloque a credencial no código, no README nem em commit.**
+
+Para não exportar a cada terminal, guarde a credencial num arquivo `.env` na raiz do repositório (ele está no `.gitignore` e não vai para o GitHub), com uma linha `TMDB_API_KEY=sua_chave` ou `TMDB_READ_TOKEN=seu_token`. O app não lê o `.env` sozinho; carregue-o antes de rodar:
+
+```bash
+set -a; source .env; set +a                 # da raiz do repositório
+cd app && streamlit run app.py
+```
+
+Na primeira execução, o Streamlit pergunta um e-mail no terminal: é só um convite para a newsletter, basta apertar Enter. Para pular a pergunta, rode com `--server.headless true` e abra http://localhost:8501 no navegador. Para fechar o app, `Ctrl + C` no terminal. Sem ela, o app mostra "Streaming indisponível" e funciona normalmente sem essa pergunta. As consultas ficam em cache em `app/.cache_tmdb.json` (ignorado pelo git, válido por 7 dias); detalhes em `app/README.md`.
 
 ## Principais números
 
