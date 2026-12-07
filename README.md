@@ -1,6 +1,6 @@
 # Crivo: recomendador de filmes com estatística e Bayes
 
-Projeto final de **CIN0142 – Estatística e Probabilidade para Computação** (CIn/UFPE, Profa. Maíra Santana), Base D: avaliação de filmes.
+Projeto final de **Estatística e Probabilidade para Computação** (Profa. Maíra Santana), Base D: avaliação de filmes.
 Grupo: Gabriel, Tiago Lucena, Marcela Paranhos, Gustavo Leão e Daniel Acioly.
 
 O **Crivo** é um recomendador interativo de filmes. A pessoa responde algumas perguntas (gênero, década, tempo disponível, "obra-prima ou entretenimento" e, opcionalmente, quais streamings assina) e o sistema sugere **um filme por vez**, ordenado pela **nota ponderada pelos votos** (a mesma ideia do Top 250 do IMDb). A cada "Aceito" ou "Quero outro", o sistema atualiza, pelo **Teorema de Bayes**, a chance de você aceitar cada gênero, década e categoria, e reordena a fila.
@@ -33,11 +33,15 @@ docs/
 
 ## Como reproduzir
 
-Requisitos: Python 3.10+.
+Requisitos: Python 3.10+. Da raiz do repositório, crie e ative um ambiente virtual antes de instalar:
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate                   # macOS/Linux; no Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+Com o ambiente ativo, o terminal mostra `(.venv)` no começo da linha. Em cada terminal novo, rode o `source .venv/bin/activate` de novo; sem ele aparece `streamlit: command not found`. Se isso acontecer, dá para chamar o Python do ambiente direto: `../.venv/bin/python -m streamlit run app.py` (de dentro de `app/`).
 
 **1. Limpeza** (opcional: `dados/filmes_limpos.csv` já está no repositório)
 
@@ -77,7 +81,16 @@ export TMDB_READ_TOKEN='seu_token'          # macOS/Linux
 cd app && streamlit run app.py
 ```
 
-A "Chave da API" (v3, a curta) também funciona, pela variável `TMDB_API_KEY`; se as duas existirem, vale o token. **Nunca coloque a credencial no código, no README nem em commit.** Sem ela, o app mostra "Streaming indisponível" e funciona normalmente sem essa pergunta. As consultas ficam em cache em `app/.cache_tmdb.json` (ignorado pelo git, válido por 7 dias); detalhes em `app/README.md`.
+A "Chave da API" (v3, a curta) também funciona, pela variável `TMDB_API_KEY`; se as duas existirem, vale o token. **Nunca coloque a credencial no código, no README nem em commit.**
+
+Para não exportar a cada terminal, guarde a credencial num arquivo `.env` na raiz do repositório (ele está no `.gitignore` e não vai para o GitHub), com uma linha `TMDB_API_KEY=sua_chave` ou `TMDB_READ_TOKEN=seu_token`. O app não lê o `.env` sozinho; carregue-o antes de rodar:
+
+```bash
+set -a; source .env; set +a                 # da raiz do repositório
+cd app && streamlit run app.py
+```
+
+Na primeira execução, o Streamlit pergunta um e-mail no terminal: é só um convite para a newsletter, basta apertar Enter. Para pular a pergunta, rode com `--server.headless true` e abra http://localhost:8501 no navegador. Para fechar o app, `Ctrl + C` no terminal. Sem ela, o app mostra "Streaming indisponível" e funciona normalmente sem essa pergunta. As consultas ficam em cache em `app/.cache_tmdb.json` (ignorado pelo git, válido por 7 dias); detalhes em `app/README.md`.
 
 ## Principais números
 
