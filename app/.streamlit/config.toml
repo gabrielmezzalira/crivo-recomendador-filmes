@@ -1,0 +1,7 @@
+# Azul dos slides nos dois temas. Claro/escuro segue o sistema
+# (dá para trocar em ⋮ → Settings).
+[theme.light]
+primaryColor = "#257de0"
+
+[theme.dark]
+primaryColor = "#257de0"
