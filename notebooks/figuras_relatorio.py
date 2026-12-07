@@ -1,5 +1,4 @@
-"""Análise do Crivo só com o conteúdo dado em CIN0142 (Aulas 2–13).
-Gera figuras em ../figuras_aula/ e imprime os números usados no relatório."""
+"""Gera as figuras da análise em ../figuras/ e imprime os números usados no relatório."""
 import json, numpy as np, pandas as pd, matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt, seaborn as sns
@@ -21,7 +20,7 @@ print(f'duração: média={d.duracao_min.mean():.1f} mediana={d.duracao_min.medi
 dentro1 = ((nota > mu - s) & (nota < mu + s)).mean(); dentro2 = ((nota > mu - 2*s) & (nota < mu + 2*s)).mean()
 print(f'x±s: {dentro1:.3f}  x±2s: {dentro2:.3f}')
 
-# Fig A: histograma + normal (Aulas 3 e 9)
+# Fig A: histograma + normal
 fig, ax = plt.subplots(figsize=(7, 4))
 ax.hist(nota, bins=np.arange(1, 10.01, 0.2), density=True, color=AZUL, alpha=.55, edgecolor='white')
 x = np.linspace(1, 10, 400); ax.plot(x, stats.norm.pdf(x, mu, s), color=LAR, lw=2, label=f'normal N({mu:.2f}; {s:.2f}²)')
@@ -30,7 +29,7 @@ ax.set_xlabel('nota IMDb'); ax.set_ylabel('densidade'); ax.legend(loc='upper lef
 ax.set_title('Distribuição da nota com a curva normal', loc='left', fontweight='bold')
 fig.tight_layout(); fig.savefig(OUT + 'A_hist_normal.png', dpi=200); plt.close()
 
-# IC 95% e teste z por grupo (Aulas 11–13). σ da base conhecido; n > 30 em todos os grupos (TLC).
+# IC 95% e teste z por grupo. σ da base conhecido; n > 30 em todos os grupos (TLC).
 def resumo(col):
     rows = []
     for g, x in d.groupby(col).nota_imdb:
@@ -63,7 +62,7 @@ sns.boxplot(x=d.nota_imdb, y=np.where(osc, 'Indicado ao Oscar', 'Não indicado')
 ax.set_xlabel('nota IMDb'); ax.set_ylabel(''); ax.set_title('Nota de indicados e não indicados ao Oscar', loc='left', fontweight='bold')
 fig.tight_layout(); fig.savefig(OUT + 'C_oscar.png', dpi=200); plt.close()
 
-# Nota × votos: Pearson e qui-quadrado com coeficiente de contingência (Aula 5)
+# Nota × votos: Pearson e qui-quadrado com coeficiente de contingência
 r = stats.pearsonr(d.nota_imdb, d.votos)[0]
 fv = pd.qcut(d.votos, 4, labels=['25% menos votados', '2º quarto', '3º quarto', '25% mais votados'])
 fn = pd.cut(d.nota_imdb, [0, 5.5, 6.3, 7.0, 10], labels=['até 5,5', '5,6–6,3', '6,4–7,0', 'acima de 7,0'])
@@ -93,7 +92,7 @@ ax.set_xlabel('nota ponderada (filmes com ao menos 12.750 votos)'); ax.set_ylabe
 ax.set_title('Nota ponderada e corte da obra-prima', loc='left', fontweight='bold')
 fig.tight_layout(); fig.savefig(OUT + 'E_nota_ponderada.png', dpi=200); plt.close()
 
-# Simulação: IC 95% com t-Student, n = 30 (Aula 12)
+# Simulação: IC 95% com t-Student, n = 30
 t = stats.t.ppf(.975, 29)
 sim = {'Só Terror': [(5.3, 2.6), (2.6, 1.2)], 'Ação/Ficção anos 80–90': [(12.4, 2.4), (7.1, 1.2)],
        'Comédia/Romance': [(12.9, 2.8), (8.8, 1.4)], 'Drama obra-prima 2000+': [(13.0, 2.2), (5.7, 1.4)],

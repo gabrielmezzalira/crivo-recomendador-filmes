@@ -1,4 +1,4 @@
-"""Gera analise_aula.ipynb: a análise do Crivo só com o conteúdo das Aulas 2–13 de CIN0142."""
+"""Gera analise.ipynb: a análise estatística do Crivo."""
 import nbformat as nbf
 from nbclient import NotebookClient
 nb = nbf.v4.new_notebook(); C = []
@@ -6,7 +6,7 @@ md = lambda s: C.append(nbf.v4.new_markdown_cell(s)); code = lambda s: C.append(
 
 md("""# Crivo – análise estatística da base de filmes
 
-Usamos só o que vimos na disciplina: distribuição de frequências, medidas de posição e dispersão, histograma e boxplot, curva normal, intervalo de confiança, teste de hipóteses para a média, correlação de Pearson e qui-quadrado.
+Usamos: distribuição de frequências, medidas de posição e dispersão, histograma e boxplot, curva normal, intervalo de confiança, teste de hipóteses para a média, correlação de Pearson e qui-quadrado.
 
 Base: `filmes_limpos.csv` (saída de `limpeza.py`), sem os 69 filmes com voto duvidoso.""")
 code("""import json, numpy as np, pandas as pd, matplotlib.pyplot as plt, seaborn as sns
@@ -133,6 +133,6 @@ pd.DataFrame({k: ['%.1f [%.1f; %.1f]' % (a, a - t*b/np.sqrt(30), a + t*b/np.sqrt
 nb['cells'] = C
 nb.metadata['kernelspec'] = {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}
 import sys, os
-out = sys.argv[1] if len(sys.argv) > 1 else 'analise_aula.ipynb'
+out = sys.argv[1] if len(sys.argv) > 1 else 'analise.ipynb'
 NotebookClient(nb, timeout=600, kernel_name='python3', resources={'metadata': {'path': os.path.dirname(os.path.abspath(out))}}).execute()
 nbf.write(nb, out); print('ok', out)
