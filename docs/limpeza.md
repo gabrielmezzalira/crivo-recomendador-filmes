@@ -27,9 +27,9 @@ Gerado por `src/limpeza.py` a partir do CSV bruto da Base dos Dados (`dados/brut
 - **Os votos são da data da coleta, não de hoje.** Foram corrigidos na mesma escala do CSV (para manter coerência com `nota_imdb`), mas não foram atualizados. Filmes de 2024 provavelmente têm hoje muito mais votos.
 - **Precisão limitada**: o IMDb exibia 2 algarismos significativos, então "3M" é qualquer coisa entre 2,95 e 3,05 milhões. Para uma nota ponderada isso não faz diferença.
 - **A base não é uma amostra aleatória**: são os ~500 filmes mais populares de cada ano. Isso precisa entrar em "Desafios e limitações".
-- Duração: há outliers reais (máximo de 5.220 min, filme experimental). Para gráficos e testes, vale cortar em um percentil.
+- Duração: há outliers reais (máximo de 5.220 min, filme experimental). Para gráficos e testes, vale olhar a mediana e os quartis.
 
 ## Análise estatística (`analise.ipynb`)
 - `analise.ipynb` (executado, com saídas) é gerado por `gerar_notebook.py` (`python gerar_notebook.py analise.ipynb` e depois `jupyter nbconvert --to notebook --execute --inplace analise.ipynb`, rodando dentro de `notebooks/`).
-- Saídas: `figuras/` (11 PNGs + `tabela_testes.csv`), `cortes.json` (C, m, cortes de obra-prima/entretenimento/duração e percentis) e `filmes_categorias.csv` (um filme por linha com `wr`, `obra_prima`, `entretenimento`, `faixa_duracao`). Texto para o relatório: `resumo_relatorio.md`.
+- Saídas: `figuras/` (PNGs das análises), `cortes.json` (C, m, cortes de obra-prima/entretenimento/duração e percentis) e `filmes_categorias.csv` (um filme por linha com `wr`, `obra_prima`, `entretenimento`, `faixa_duracao`). Resumo dos números: `docs/resumo_analise.md`.
 - Atenção: a coluna `oscars` conta **indicações** ao Oscar, não vitórias.
