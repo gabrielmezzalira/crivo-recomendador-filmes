@@ -1,6 +1,6 @@
 # Crivo: recomendador de filmes com estatística e Bayes
 
-Projeto final de **CIN0142 – Estatística e Probabilidade para Computação** (CIn/UFPE, Profa. Maíra Santana), Base D: avaliação de filmes.
+Projeto final de **Estatística e Probabilidade para Computação** (Profa. Maíra Santana), Base D: avaliação de filmes.
 Grupo: Gabriel, Tiago Lucena, Marcela Paranhos, Gustavo Leão e Daniel Acioly.
 
 O **Crivo** é um recomendador interativo de filmes. A pessoa responde algumas perguntas (gênero, década, tempo disponível, "obra-prima ou entretenimento" e, opcionalmente, quais streamings assina) e o sistema sugere **um filme por vez**, ordenado pela **nota ponderada pelos votos** (a mesma ideia do Top 250 do IMDb). A cada "Aceito" ou "Quero outro", o sistema atualiza, pelo **Teorema de Bayes**, a chance de você aceitar cada gênero, década e categoria, e reordena a fila.
