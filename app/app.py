@@ -76,8 +76,8 @@ with st.sidebar:
                 meus_streamings = st.multiselect("Quais streamings você assina?", opcoes,
                                                  placeholder="Qualquer um (não filtra)")
         with st.expander("Ajuste avançado"):
-            lam = st.slider("λ: peso do seu histórico vs. qualidade (WR)", 0.0, 5.0, 2.0, 0.5,
-                            help="0 = ranking só pela nota ponderada; maior = aprende mais rápido.")
+            lam = st.slider("Quanto as suas respostas pesam na fila", 0.0, 5.0, 2.0, 0.5,
+                            help="0 = ordena só pela nota ponderada; maior = aprende mais rápido com você.")
         comecar = st.form_submit_button("Começar", type="primary", width="stretch")
     if srv is None:
         motivo = ("o TMDB recusou a credencial" if ss.get("streaming_off")
@@ -89,11 +89,12 @@ with st.sidebar:
     with st.expander("Como as categorias foram definidas"):
         st.markdown(
             f"""
-- **Nota ponderada (WR)**: $WR = \\frac{{v}}{{v+m}}R + \\frac{{m}}{{v+m}}C$,
-  com $m$ = {cortes['m']:,.0f} votos (Q3) e $C$ = {cortes['C']:.2f} (média da base).
-- **Obra-prima**: WR > P90 = **{cortes['wr_p90']:.2f}**.
-- **Entretenimento**: votos > Q3 ({cortes['votos_q3']:,.0f}) e nota entre
-  Q1 ({cortes['nota_q1']:.1f}) e Q3 ({cortes['nota_q3']:.1f}).
+- **Nota ponderada**: média entre a nota do filme e a média da base ({cortes['C']:.2f}),
+  com peso maior para a nota do filme quanto mais votos ele tem. Com {cortes['m']:,.0f} votos
+  (3º quartil), o filme fica no meio do caminho.
+- **Obra-prima**: está entre os 10% melhores pela nota ponderada (≥ **{cortes['wr_p90']:.2f}**).
+- **Entretenimento**: filme popular (mais de {cortes['votos_q3']:,.0f} votos) com nota entre
+  {cortes['nota_q1']:.1f} e {cortes['nota_q3']:.1f} (1º e 3º quartis).
 
 Fonte dos cortes: `{cortes['fonte']}`
 """.replace(",", ".")
@@ -162,7 +163,7 @@ with col_card:
             m1, m2, m3 = st.columns(3)
             m1.metric("Nota IMDb", f"{f['nota_imdb']:.1f}".replace(".", ","))
             m2.metric("Votos", f"{f['votos']:,}".replace(",", "."))
-            m3.metric("WR", f"{f['wr']:.2f}".replace(".", ","))
+            m3.metric("Nota ponderada", f"{f['wr']:.2f}".replace(".", ","))
             st.markdown(f"Categoria: **{f['categoria']}**")
             if srv is not None:
                 try:
@@ -183,9 +184,9 @@ with col_card:
 
     if s.aceitos:
         st.markdown("#### Sua lista")
-        lista = df[df["id"].isin(s.aceitos)][["titulo_exibicao", "ano", "nota_imdb", "wr"]]
+        lista = df[df["id"].isin(s.aceitos)][["titulo_exibicao", "ano", "nota_imdb", "wr"]].round({"wr": 2})
         st.dataframe(lista.rename(columns={"titulo_exibicao": "Filme", "ano": "Ano",
-                                           "nota_imdb": "Nota", "wr": "WR"}),
+                                           "nota_imdb": "Nota", "wr": "Nota ponderada"}),
                      hide_index=True, width="stretch")
 
 # ---------------------------------------------------------------------------
@@ -195,19 +196,18 @@ with col_info:
     n_a = sum(a for _, a in s.pref.historico)
     st.markdown(f"#### O que o Crivo aprendeu\n{n_a} aceites e "
                 f"{len(s.pref.historico) - n_a} recusas até agora.")
-    dim = st.radio("Dimensão", ["genero", "decada", "categoria"],
+    dim = st.radio("Ver por", ["genero", "decada", "categoria"],
                    format_func=lambda d: NOMES_DIM[d], horizontal=True)
     t = s.pref.tabela(dim)
     t.index = t.index.map(str)
-    st.bar_chart(t[["priori", "posteriori"]], horizontal=True, height=26 * len(t) + 60,
+    t = t.rename(columns={"priori": "na base", "posteriori": "nos seus aceites",
+                          "P(aceite|v)": "chance de aceitar", "lift": "vezes a média"})
+    st.bar_chart(t[["na base", "nos seus aceites"]], horizontal=True, height=26 * len(t) + 60,
                  color=["#9aa5b1", "#e4572e"], stack=False)
-    st.dataframe(t.style.format("{:.3f}"), width="stretch", height=240)
-    with st.expander("Fórmula da atualização"):
-        st.latex(r"\theta_v \sim \mathrm{Beta}(\alpha_v,\beta_v),\quad "
-                 r"E[\theta_v]=\frac{\alpha_v}{\alpha_v+\beta_v}=P(\text{aceite}\mid v)")
-        st.latex(r"P(v\mid \text{aceite})=\frac{P(\text{aceite}\mid v)\,P(v)}"
-                 r"{\sum_u P(\text{aceite}\mid u)\,P(u)}")
-        st.latex(r"\text{score}=z(WR)+\lambda\sum_d \log\frac{P(v_d\mid\text{aceite})}{P(v_d)}")
-        st.caption("Aceite: α_v += 1 para cada valor v do filme (gênero divide o peso "
-                   "entre os k grupos do filme). Recusa: β_v += 1. Priori de θ_v: Beta(1, 1); "
-                   "priori P(v): proporção na base. Detalhes em bayes.py.")
+    st.dataframe(t.style.format("{:.2f}"), width="stretch", height=240)
+    with st.expander("Como o Crivo aprende"):
+        st.latex(r"P(\text{aceite}\mid \text{Terror})=\frac{\text{aceites de Terror}+1}{\text{sugestões de Terror}+2}")
+        st.latex(r"P(\text{Terror}\mid \text{aceite})=\frac{P(\text{aceite}\mid \text{Terror})\,P(\text{Terror})}{P(\text{aceite})}")
+        st.caption("Começamos com 1 aceite e 1 recusa fictícios. Pelo Teorema de Bayes, "
+                   "comparamos a parte de cada gênero nos seus aceites com a parte dele na base: "
+                   "o que você aceita mais do que o normal sobe na fila.")
