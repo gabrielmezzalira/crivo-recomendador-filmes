@@ -2,7 +2,7 @@
 
 Interface em Streamlit que sugere **um filme por vez** da base limpa
 (`../dados/filmes_limpos.csv`, 33.125 filmes com gênero), ordenado pela **nota
-ponderada pelos votos (WR)** e reordenado a cada resposta por **atualização
+ponderada pelos votos** e reordenado a cada resposta por **atualização
 bayesiana** das preferências.
 
 ## Como rodar
@@ -81,22 +81,22 @@ com a atribuição "dados JustWatch via TMDB".
 arquivo para forçar a atualização.
 
 ## Estatística usada
-**Nota ponderada (WR, fórmula do IMDb Top 250)**
+**Nota ponderada (fórmula do IMDb Top 250, "WR" no código)**
 
-WR = v/(v+m)·R + m/(v+m)·C, com R = nota do filme, v = votos, m = P75 dos votos
-(12.750) e C = média das notas (6,155). É a média a posteriori de um modelo em
-que a nota "a priori" de qualquer filme é C, com peso de m votos.
+WR = v/(v+m)·R + m/(v+m)·C, com R = nota do filme, v = votos, m = 3º quartil dos votos
+(12.750) e C = média das notas (6,155). É uma média ponderada: com poucos votos a nota fica perto da média da base (C);
+com muitos votos, perto da nota do próprio filme.
 
 **Categorias** (valores de `../dados/cortes.json`, gerado por `../notebooks/analise.ipynb`;
 contagens entre os 33.125 filmes com gênero)
-- Obra-prima: WR ≥ 7,474 (P90 do WR entre filmes com votos ≥ m) **ou**
-  indicado ao Oscar com WR ≥ 7,030 → 1.176 filmes.
-- Entretenimento: votos ≥ P75 (12.750) e 5,5 ≤ nota ≤ 7,0 → 4.474 filmes.
+- Obra-prima: WR ≥ 7,474 (10% melhores entre os filmes com votos ≥ m) **ou**
+  indicado ao Oscar com WR ≥ 7,030 → 1.176 filmes (1.203 na base inteira, contando os sem gênero).
+- Entretenimento: votos ≥ 12.750 (3º quartil) e 5,5 ≤ nota ≤ 7,0 → 4.474 filmes (4.607 na base inteira).
 - Outro: o restante (27.475).
 
 Conferido contra `../dados/filmes_categorias.csv` da análise: concordância de 100%
 filme a filme. Se `cortes.json` sumir, `estatistica.calcular_cortes` refaz
-cortes provisórios (P90 na base inteira, sem a regra do Oscar).
+cortes provisórios (10% melhores na base inteira, sem a regra do Oscar).
 
 **Percentil na justificativa**: % de filmes do mesmo grupo de gênero com nota
 estritamente menor (empates não contam).
@@ -141,8 +141,8 @@ Começar, 2 recusas e 2 aceites, sem erros (`screenshot_app.png`).
 ## Suposições desta versão (trocar quando houver decisão do grupo)
 - **Cortes**: vêm da análise (`../dados/cortes.json`). Se ela mudar os cortes, basta
   regerar o JSON; o app relê ao reiniciar.
-- **λ = 2** e o começo com 1 aceite e 1 recusa fictícios escolhidos a olho e validados só pela
-  simulação; ajustáveis no app ("Ajuste avançado").
+- **λ = 2** e o começo com 1 aceite e 1 recusa fictícios escolhidos por nós e testados só
+  com usuários simulados; ajustáveis no app ("Ajuste avançado").
 - As perguntas são filtros duros; o Bayes atua **dentro** do conjunto filtrado
   (se você escolheu só 1980, a década não tem o que aprender).
 - 337 filmes sem gênero ficam fora do recomendador.
