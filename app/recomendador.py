@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 import dados
-from bayes import NOMES_DIM, Preferencias, valores_do_filme
+from bayes import Preferencias, valores_do_filme
 
 
 def _fmt_votos(v: float) -> str:
@@ -52,6 +52,9 @@ class Sessao:
     ):
         self.base, self.cortes, self.lam = base, cortes, lam
         self.generos = list(generos or [])
+        # guardados para a justificativa não citar o que o próprio filtro já fixou
+        self.decadas = [int(d) for d in (decadas or [])]
+        self.categoria = categoria
         self.usar_bayes = usar_bayes
         cand = dados.filtrar(base, self.generos, decadas, duracao_max, categoria)
         if ids_permitidos is not None:  # filtro opcional de streaming
@@ -74,6 +77,14 @@ class Sessao:
         self._votos = self.candidatos["votos"].to_numpy(dtype=float)
         self._ids = self.candidatos["id"].to_numpy()
         self._livre = np.ones(len(self.candidatos), dtype=bool)  # ainda não sugerido
+
+    def herdar(self, anterior: "Sessao") -> None:
+        """Continua o aprendizado de uma sessão anterior (filtros novos, mesmo gosto):
+        mantém as preferências, a lista de aceitos e não repete filme já sugerido."""
+        self.pref = anterior.pref
+        self.aceitos = list(anterior.aceitos)
+        self.vistos = set(anterior.vistos)
+        self._livre &= ~np.isin(self._ids, list(self.vistos))
 
     # ------------------------------------------------------------------
     def _scores(self) -> tuple[np.ndarray, np.ndarray]:
@@ -111,29 +122,42 @@ class Sessao:
 
     # ------------------------------------------------------------------
     def justificativa(self, f: pd.Series) -> str:
-        """Uma frase com a evidência estatística da sugestão."""
+        """Por que este filme: a evidência estatística em linguagem simples."""
         # gênero de referência: o 1º gênero pedido que o filme tem, senão o principal
         g = next((x for x in self.generos if x in f["lista_generos"]), f["grupo_principal"])
         try:
             pct, n = self._pct.loc[(f["id"], g), ["pct_genero", "n_genero"]]
         except KeyError:
             pct, n = float("nan"), 0
-        frase = (
-            f"Nota {_fmt(f['nota_imdb'])}, maior que a de {math.floor(pct)}% dos {_milhar(n)} filmes de {g} da base"
-            + f", com {_fmt_votos(f['votos'])} votos (mais votado que {math.floor(f['pct_votos'])}% da base)"
-            + f" e nota ponderada {_fmt(f['wr'], 2)}"
-        )
+        partes = []
+        if n and not math.isnan(pct):
+            partes.append(f"Nota {_fmt(f['nota_imdb'])} no IMDb, melhor que {math.floor(pct)}% "
+                          f"dos {_milhar(n)} filmes de {g} da base.")
+        else:
+            partes.append(f"Nota {_fmt(f['nota_imdb'])} no IMDb.")
+        partes.append(f"Teve {_fmt_votos(f['votos'])} votos (mais que {math.floor(f['pct_votos'])}% "
+                      "dos filmes), então essa nota é confiável."
+                      if f["votos"] >= self.cortes["m"] else
+                      f"Teve {_fmt_votos(f['votos'])} votos, por isso a nota foi puxada um pouco para a média.")
         if f["categoria"] == "obra-prima":
-            frase += (", entre os 10% melhores (obra-prima)" if f["wr"] >= self.cortes["wr_p90"]
-                      else ", indicado ao Oscar e entre os 25% melhores (obra-prima)")
+            partes.append("É uma obra-prima: está entre os 10% mais bem avaliados." if f["wr"] >= self.cortes["wr_p90"]
+                          else "É uma obra-prima: indicado ao Oscar e entre os 25% mais bem avaliados.")
         elif f["categoria"] == "entretenimento":
-            frase += " (popular e com nota típica: entretenimento)"
+            partes.append("É entretenimento: muito visto e com nota na faixa do meio.")
         # Bayes: se a preferência mexeu de verdade na posição, dizer por quê
         if self.usar_bayes and self.pref.historico:
             motivo = self._motivo_bayes(f)
             if motivo:
-                frase += f"; {motivo}"
-        return frase + "."
+                partes.append(motivo)
+        return " ".join(partes)
+
+    def _fixado(self, d: str, v) -> bool:
+        """True se o valor foi fixado pelo filtro (todo candidato tem): não explica nada."""
+        if d == "genero":
+            return len(self.generos) == 1 and v == self.generos[0]
+        if d == "decada":
+            return len(self.decadas) == 1
+        return self.categoria is not None
 
     def _motivo_bayes(self, f: pd.Series) -> str | None:
         """Valor do filme com maior lift (>1,15) para citar na justificativa."""
@@ -142,9 +166,20 @@ class Sessao:
             ls = self.pref.lifts(d)
             for v in vals:
                 lv = ls.get(v, 1.0)
-                if lv > 1.15 and (melhor is None or lv > melhor[2]):
+                if lv > 1.15 and not self._fixado(d, v) and (melhor is None or lv > melhor[2]):
                     melhor = (d, v, lv)
         if not melhor:
             return None
         d, v, lv = melhor
-        return f"subiu na fila porque você aceita {NOMES_DIM[d]} {v} {_fmt(lv, 1)}x mais que a média"
+        return (f"Subiu na fila porque {rotulo(d, v)} aparecem {_fmt(lv, 1)}x mais "
+                "nos seus aceites do que na base.")
+
+
+def rotulo(d: str, v) -> str:
+    """Nome amigável de um valor: 1990 -> 'filmes dos anos 90'."""
+    if d == "decada":
+        v = int(v)
+        return f"filmes dos anos {str(v)[2:]}" if v < 2000 else f"filmes dos anos {v}"
+    if d == "categoria":
+        return {"obra-prima": "obras-primas", "entretenimento": "filmes de entretenimento"}.get(v, "outros filmes")
+    return f"filmes de {v}"

@@ -34,13 +34,19 @@ Testes do módulo de streaming, sem rede: `python -m pytest test_streaming.py -q
    streamings (só com credencial do TMDB). Esses são filtros **duros**.
 2. **Ranking inicial**: z(WR) entre os candidatos que passaram nos filtros.
 3. **Sugestão** do 1º da fila, com justificativa estatística, por exemplo:
-   > Nota 8,2, maior que a de 99% dos 4.049 filmes de Terror da base, com 488 mil
-   > votos (mais votado que 99% da base) e nota ponderada 8,15, entre os 10%
-   > melhores (obra-prima).
+   > Nota 8,5 no IMDb, melhor que 99% dos 4.049 filmes de Terror da base. Teve 998 mil
+   > votos (mais que 99% dos filmes), então essa nota é confiável. É uma obra-prima:
+   > está entre os 10% mais bem avaliados.
 
-   Depois de algumas respostas, a frase ganha o motivo bayesiano
-   ("subiu na fila porque você aceita gênero Ficção científica 1,3x mais que a média").
+   Depois de algumas respostas, a frase ganha o motivo bayesiano ("Subiu na fila porque
+   filmes dos anos 70 aparecem 1,3x mais nos seus aceites do que na base"). O motivo
+   nunca cita o que o próprio filtro fixou (ex.: "obras-primas" quando só se pediu obra-prima).
 4. **Aceito / Quero outro** → atualização bayesiana → reordenação → próximo filme.
+5. **Nova rodada**: mudar as perguntas e clicar em Começar de novo. Com "Usar perfil
+   cinematográfico" desligado (padrão), a rodada aprende do zero; ligado, herda o que o
+   Crivo aprendeu, a lista e os filmes já vistos (`Sessao.herdar`). O perfil fica só na
+   aba do navegador: recarregar a página zera tudo. "Limpar filtros" volta as perguntas
+   ao padrão sem mexer na rodada em andamento.
 
 ## Filtro de streaming (TMDB)
 
@@ -142,7 +148,7 @@ Começar, 2 recusas e 2 aceites, sem erros (`screenshot_app.png`).
 - **Cortes**: vêm da análise (`../dados/cortes.json`). Se ela mudar os cortes, basta
   regerar o JSON; o app relê ao reiniciar.
 - **λ = 2** e o começo com 1 aceite e 1 recusa fictícios escolhidos por nós e testados só
-  com usuários simulados; ajustáveis no app ("Ajuste avançado").
+  com usuários simulados; ajustáveis no app ("Ajuste fino").
 - As perguntas são filtros duros; o Bayes atua **dentro** do conjunto filtrado
   (se você escolheu só 1980, a década não tem o que aprender).
 - 337 filmes sem gênero ficam fora do recomendador.

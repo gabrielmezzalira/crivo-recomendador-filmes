@@ -6,7 +6,10 @@ Rodar (da pasta app/):   streamlit run app.py
 Fluxo:
   1. Barra lateral: perguntas (gênero, década, tempo disponível, obra-prima ou
      entretenimento; streaming só aparece com TMDB_READ_TOKEN ou TMDB_API_KEY).
-  2. "Começar" cria uma Sessao (recomendador.py) com os filtros.
+  2. "Começar" cria uma Sessao (recomendador.py) com os filtros. Com "Usar perfil
+     cinematográfico" ligado, a nova herda o aprendizado, a lista e os filmes já
+     vistos da anterior; desligado, aprende só com as respostas desta rodada.
+     "Limpar filtros" volta as perguntas ao padrão sem mexer na sessão.
   3. Um filme por vez, com a justificativa estatística.
   4. "Aceito" / "Quero outro" -> atualização bayesiana (bayes.py) -> próximo.
 """
@@ -15,10 +18,11 @@ import streamlit as st
 
 import dados
 import streaming
-from bayes import NOMES_DIM
-from recomendador import Sessao
+from recomendador import Sessao, _fmt, _milhar, rotulo
 
 st.set_page_config(page_title="Crivo", page_icon="🎬", layout="wide")
+
+AZUL, CINZA = "#257de0", "#9aa5b1"  # as mesmas cores dos slides
 
 
 @st.cache_resource(show_spinner="Carregando a base de 33 mil filmes...")
@@ -43,29 +47,49 @@ def lista_streamings() -> list[str]:
     return servico_streaming().lista_provedores()
 
 
+def nome_decada(d: int) -> str:
+    return f"Anos {str(d)[2:]}" if d < 2000 else f"Anos {d}"
+
+
 df, cortes, pct = base()
 ss = st.session_state
 srv = servico_streaming()
 if ss.get("streaming_off"):  # credencial recusada nesta sessão
     srv = None
 
+# Respostas padrão do formulário. Ficam no session_state para o "Limpar filtros"
+# conseguir voltar os widgets a elas (só apagar a chave não limpa um st.form).
+PADRAO = {"generos": [], "decadas": [], "duracao": 130, "sem_limite": False,
+          "tipo": "Tanto faz", "streamings": [], "lam": 2.0}
+for k, v in PADRAO.items():
+    if k not in ss:
+        ss[k] = v.copy() if isinstance(v, list) else v
+
+
+def limpar_filtros():
+    """Callback do botão Limpar filtros: só as perguntas voltam ao padrão.
+    A sessão (filme atual, lista e o que o Crivo aprendeu) continua."""
+    for k, v in PADRAO.items():
+        ss[k] = v.copy() if isinstance(v, list) else v
+
+
 # ---------------------------------------------------------------------------
 # Barra lateral: perguntas
 # ---------------------------------------------------------------------------
 with st.sidebar:
     st.title("🎬 Crivo")
-    st.caption("Recomendação de filmes guiada por estatística.")
+    st.caption("Um filme por vez, com o motivo da escolha.")
     with st.form("perguntas"):
-        generos = st.multiselect("Que gênero você quer ver?", dados.GRUPOS,
+        generos = st.multiselect("Que gênero você quer ver?", dados.GRUPOS, key="generos",
                                  placeholder="Qualquer gênero")
-        decadas = st.multiselect("De que década?", dados.DECADAS,
-                                 format_func=lambda d: f"Anos {str(d)[2:]}" if d < 2000 else f"{d}s",
-                                 placeholder="Qualquer década")
-        sem_limite = st.checkbox("Não tenho limite de tempo", value=False)
-        duracao = st.slider("Tempo disponível (min)", 60, 240, 130, step=10,
-                            disabled=sem_limite)
-        tipo = st.radio("Obra-prima ou entretenimento?",
-                        ["Tanto faz", "Obra-prima", "Entretenimento"], horizontal=False)
+        decadas = st.multiselect("De que época?", dados.DECADAS, key="decadas",
+                                 format_func=nome_decada, placeholder="Qualquer época")
+        duracao = st.slider("Quanto tempo você tem?", 60, 240, step=10, key="duracao",
+                            format="%d min")
+        sem_limite = st.checkbox("Tanto faz a duração", key="sem_limite")
+        tipo = st.radio("Que tipo de filme?", ["Tanto faz", "Obra-prima", "Entretenimento"],
+                        key="tipo",
+                        captions=["", "Os 10% mais bem avaliados", "Muito vistos, com nota mediana"])
         meus_streamings = []
         if srv is not None:
             try:
@@ -74,30 +98,46 @@ with st.sidebar:
                 ss.streaming_off, srv, opcoes = True, None, []
             if srv is not None:
                 meus_streamings = st.multiselect("Quais streamings você assina?", opcoes,
+                                                 key="streamings",
                                                  placeholder="Qualquer um (não filtra)")
-        with st.expander("Ajuste avançado"):
-            lam = st.slider("Quanto as suas respostas pesam na fila", 0.0, 5.0, 2.0, 0.5,
-                            help="0 = ordena só pela nota ponderada; maior = aprende mais rápido com você.")
+        with st.expander("Ajuste fino"):
+            lam = st.slider("Quanto o Crivo aprende com suas respostas", 0.0, 5.0, step=0.5,
+                            key="lam",
+                            help="0 = ignora suas respostas e ordena só pela nota. "
+                                 "Quanto maior, mais rápido a fila se adapta ao seu gosto.")
+        usar_perfil = st.toggle(
+            "Usar perfil cinematográfico", value=False, key="usar_perfil",
+            help="Ligado: o Crivo continua de onde parou, com o que aprendeu nas rodadas "
+                 "anteriores, a sua lista e sem repetir filmes. Desligado: cada Começar "
+                 "aprende só com as respostas daquela rodada.")
         comecar = st.form_submit_button("Começar", type="primary", width="stretch")
+    st.button("Limpar filtros", on_click=limpar_filtros, width="stretch",
+              help="Volta as perguntas ao padrão. O filme atual, a sua lista e o que o Crivo aprendeu continuam.")
+
     if srv is None:
-        motivo = ("o TMDB recusou a credencial" if ss.get("streaming_off")
-                  else "defina TMDB_READ_TOKEN ou TMDB_API_KEY")
-        st.caption(f"Streaming indisponível ({motivo}). O resto do app funciona normalmente.")
+        motivo = ("o TMDB recusou a chave" if ss.get("streaming_off")
+                  else "falta a chave do TMDB")
+        st.caption(f"Filtro de streaming desligado ({motivo}). O resto funciona normalmente.")
     else:
         st.caption("Dados de streaming: JustWatch, via TMDB.")
 
-    with st.expander("Como as categorias foram definidas"):
+    with st.expander("O que é obra-prima e entretenimento?"):
+        oscar = ""
+        if "wr_p75_com_oscar" in cortes:
+            oscar = (f" Indicados ao Oscar entram a partir de "
+                     f"{_fmt(cortes['wr_p75_com_oscar'], 2)}.")
         st.markdown(
             f"""
-- **Nota ponderada**: média entre a nota do filme e a média da base ({cortes['C']:.2f}),
-  com peso maior para a nota do filme quanto mais votos ele tem. Com {cortes['m']:,.0f} votos
-  (3º quartil), o filme fica no meio do caminho.
-- **Obra-prima**: está entre os 10% melhores pela nota ponderada (≥ **{cortes['wr_p90']:.2f}**).
-- **Entretenimento**: filme popular (mais de {cortes['votos_q3']:,.0f} votos) com nota entre
-  {cortes['nota_q1']:.1f} e {cortes['nota_q3']:.1f} (1º e 3º quartis).
+A nota ponderada é a nota do IMDb corrigida pelo número de votos. Filme com poucos votos
+fica perto da média geral ({_fmt(cortes['C'], 1)}); com muitos, fica perto da própria nota.
+A fila é ordenada por ela.
 
-Fonte dos cortes: `{cortes['fonte']}`
-""".replace(",", ".")
+Obra-prima é filme com nota ponderada de pelo menos {_fmt(cortes['wr_p90'], 2)}, o corte
+dos 10% melhores.{oscar}
+
+Entretenimento é filme com pelo menos {_milhar(cortes['votos_q3'])} votos e nota entre
+{_fmt(cortes['nota_q1'])} e {_fmt(cortes['nota_q3'])}.
+"""
         )
 
 # ---------------------------------------------------------------------------
@@ -110,26 +150,32 @@ if comecar:
         pre = dados.filtrar(df, generos, decadas, None if sem_limite else duracao, categoria)
         topo = pre.sort_values("wr", ascending=False)["id"]
         try:
-            with st.spinner("Consultando streamings no TMDB (até 200 filmes; depois fica em cache)..."):
+            with st.spinner("Vendo onde os filmes estão passando (pode levar alguns segundos)..."):
                 ids, n_desc = srv.filtrar_ids(topo, meus_streamings)
             if n_desc:
-                st.toast(f"{n_desc} filmes não puderam ser checados no TMDB e ficaram de fora.")
+                st.toast(f"{n_desc} filmes não puderam ser checados nos streamings e ficaram de fora.")
         except streaming.ErroCredencial:
             ss.streaming_off = True
-            st.toast("O TMDB recusou a credencial: seguindo sem filtro de streaming.")
+            st.toast("O TMDB recusou a chave: seguindo sem filtro de streaming.")
             ids = None
-    ss.sessao = Sessao(df, pct, cortes, generos=generos, decadas=decadas,
-                       duracao_max=None if sem_limite else duracao,
-                       categoria=categoria, lam=lam, ids_permitidos=ids)
-    ss.atual = ss.sessao.proximo()
+    nova = Sessao(df, pct, cortes, generos=generos, decadas=decadas,
+                  duracao_max=None if sem_limite else duracao,
+                  categoria=categoria, lam=lam, ids_permitidos=ids)
+    if usar_perfil and "sessao" in ss:  # filtros novos, mesmo gosto
+        nova.herdar(ss.sessao)
+    ss.sessao = nova
+    ss.atual = nova.proximo()
 
 if "sessao" not in ss:
-    st.header("Responda às perguntas ao lado e clique em Começar")
+    st.title("Que filme ver hoje?")
     st.markdown(
-        "O Crivo sugere **um filme por vez**, ordenado pela nota ponderada pelos votos. "
-        "A cada *Aceito* ou *Quero outro*, ele atualiza suas preferências pelo "
-        "Teorema de Bayes e reordena a fila."
+        "Responda às perguntas ao lado (nenhuma é obrigatória) e clique em Começar. "
+        "O Crivo mostra um filme de cada vez: *Aceito* guarda o filme na sua lista e "
+        "*Quero outro* passa para o próximo. Conforme você responde, os filmes parecidos "
+        "com os que você aceitou vão subindo na fila."
     )
+    st.caption("A ordem vem da nota ponderada pelos votos, a mesma conta do Top 250 do IMDb. "
+               "Quem reordena a fila com as suas respostas é o Teorema de Bayes.")
     st.stop()
 
 s: Sessao = ss.sessao
@@ -147,34 +193,41 @@ def responder(aceitou: bool):
 # ---------------------------------------------------------------------------
 col_card, col_info = st.columns([3, 2], gap="large")
 with col_card:
-    st.caption(f"{len(s.candidatos):,} filmes passam nos seus filtros · "
-               f"sugestão nº {len(s.vistos)}".replace(",", "."))
+    st.caption(f"{_milhar(len(s.candidatos))} filmes combinam com o que você pediu · "
+               f"{len(s.vistos)}ª sugestão")
     f = ss.atual
     if f is None:
-        st.warning("Acabaram os filmes com esses filtros. Afrouxe as respostas ao lado.")
+        st.warning("Acabaram os filmes com essas respostas. Mude as perguntas ao lado "
+                   "ou clique em Limpar filtros e depois em Começar.")
     else:
         with st.container(border=True):
             st.subheader(f["titulo_exibicao"])  # já traz o ano (e o diretor se houver homônimo)
+            if f["categoria"] == "obra-prima":
+                st.badge("Obra-prima", color="orange")
+            elif f["categoria"] == "entretenimento":
+                st.badge("Entretenimento", color="blue")
             dur = f"{int(f['duracao_min'])} min" if pd.notna(f["duracao_min"]) else "duração n/d"
             st.write(f"{' · '.join(f['lista_generos'])}  |  {dur}  |  "
                      f"Direção: {f['diretor'] if pd.notna(f['diretor']) else 'n/d'}")
             if pd.notna(f["elenco"]):
                 st.caption(f"Elenco: {f['elenco']}")
             m1, m2, m3 = st.columns(3)
-            m1.metric("Nota IMDb", f"{f['nota_imdb']:.1f}".replace(".", ","))
-            m2.metric("Votos", f"{f['votos']:,}".replace(",", "."))
-            m3.metric("Nota ponderada", f"{f['wr']:.2f}".replace(".", ","))
-            st.markdown(f"Categoria: **{f['categoria']}**")
+            m1.metric("Nota IMDb", _fmt(f["nota_imdb"]),
+                      help="Média das notas dadas pelos usuários do IMDb, de 0 a 10.")
+            m2.metric("Votos", _milhar(f["votos"]),
+                      help="Quantas pessoas deram nota. Quanto mais votos, mais confiável a nota.")
+            m3.metric("Nota ponderada", _fmt(f["wr"], 2),
+                      help="A nota do IMDb ajustada pelos votos: com poucos votos, ela fica "
+                           f"perto da média geral ({_fmt(cortes['C'], 1)}). A fila é ordenada por ela.")
             if srv is not None:
                 try:
                     onde = srv.provedores(f["id"])
                 except streaming.ErroCredencial:
                     onde = None
                 if onde is not None:
-                    st.caption("Onde assistir (BR): " + (", ".join(onde) or
-                               "não está em streaming por assinatura agora")
-                               + " · dados JustWatch via TMDB")
-            st.info(s.justificativa(f), icon="📊")
+                    st.markdown("Onde assistir: " + (", ".join(onde) or
+                                "não está em nenhum streaming por assinatura agora"))
+            st.info(s.justificativa(f))
             st.markdown(f"[Ver no IMDb](https://www.imdb.com/title/{f['id']}/)")
         b1, b2 = st.columns(2)
         b1.button("✅ Aceito", on_click=responder, args=(True,),
@@ -183,29 +236,42 @@ with col_card:
                   width="stretch")
 
     if s.aceitos:
-        st.markdown("#### Sua lista")
-        lista = df[df["id"].isin(s.aceitos)][["titulo_exibicao", "ano", "nota_imdb", "wr"]].round({"wr": 2})
-        st.dataframe(lista.rename(columns={"titulo_exibicao": "Filme", "ano": "Ano",
-                                           "nota_imdb": "Nota", "wr": "Nota ponderada"}),
-                     hide_index=True, width="stretch")
+        st.markdown(f"#### Sua lista ({len(s.aceitos)})")
+        lista = df.drop_duplicates("id").set_index("id").loc[s.aceitos]  # na ordem em que aceitou
+        st.dataframe(lista[["titulo_exibicao", "ano", "nota_imdb"]].rename(
+                         columns={"titulo_exibicao": "Filme", "ano": "Ano", "nota_imdb": "Nota IMDb"}),
+                     hide_index=True, width="stretch",
+                     column_config={"Ano": st.column_config.NumberColumn(format="%d"),
+                                    "Nota IMDb": st.column_config.NumberColumn(format="%.1f")})
 
 # ---------------------------------------------------------------------------
 # Painel "o que o Crivo aprendeu" (bom para a apresentação)
 # ---------------------------------------------------------------------------
 with col_info:
+    st.markdown("#### O que o Crivo aprendeu")
     n_a = sum(a for _, a in s.pref.historico)
-    st.markdown(f"#### O que o Crivo aprendeu\n{n_a} aceites e "
-                f"{len(s.pref.historico) - n_a} recusas até agora.")
-    dim = st.radio("Ver por", ["genero", "decada", "categoria"],
-                   format_func=lambda d: NOMES_DIM[d], horizontal=True)
+    n_r = len(s.pref.historico) - n_a
+    if not s.pref.historico:
+        st.caption("Nenhuma resposta ainda. Por enquanto o gráfico mostra só a base; a barra "
+                   "azul, com os seus aceites, aparece depois do primeiro Aceito ou Quero outro.")
+    else:
+        st.markdown(f"Você aceitou {n_a} e pulou {n_r}. Quando a barra azul é maior que a "
+                    "cinza, você aceita aquilo mais do que a média, e esses filmes sobem na fila.")
+    dim = st.radio("Ver por", ["genero", "decada", "categoria"], key="ver_por",
+                   format_func={"genero": "Gênero", "decada": "Época",
+                                "categoria": "Tipo"}.get, horizontal=True)
     t = s.pref.tabela(dim)
-    t.index = t.index.map(str)
-    t = t.rename(columns={"priori": "na base", "posteriori": "nos seus aceites",
-                          "P(aceite|v)": "chance de aceitar", "lift": "vezes a média"})
-    st.bar_chart(t[["na base", "nos seus aceites"]], horizontal=True, height=26 * len(t) + 60,
-                 color=["#9aa5b1", "#e4572e"], stack=False)
-    st.dataframe(t.style.format("{:.2f}"), width="stretch", height=240)
-    with st.expander("Como o Crivo aprende"):
+    t.index = [rotulo(dim, v).removeprefix("filmes de ").removeprefix("filmes dos ").capitalize()
+               if dim != "genero" else str(v) for v in t.index]
+    t = t.rename(columns={"priori": "Na base", "posteriori": "Nos seus aceites",
+                          "P(aceite|v)": "Chance de aceitar", "lift": "Vezes a média"})
+    # Antes da 1ª resposta a posteriori é igual à priori: a barra azul só repetiria a cinza
+    colunas, cores = (["Na base", "Nos seus aceites"], [CINZA, AZUL]) if s.pref.historico \
+        else (["Na base"], [CINZA])
+    st.bar_chart(t[colunas], horizontal=True, height=26 * len(t) + 60,
+                 color=cores, stack=False)
+    with st.expander("Ver os números (Teorema de Bayes)"):
+        st.dataframe(t.style.format("{:.2f}"), width="stretch", height=240)
         st.latex(r"P(\text{aceite}\mid \text{Terror})=\frac{\text{aceites de Terror}+1}{\text{sugestões de Terror}+2}")
         st.latex(r"P(\text{Terror}\mid \text{aceite})=\frac{P(\text{aceite}\mid \text{Terror})\,P(\text{Terror})}{P(\text{aceite})}")
         st.caption("Começamos com 1 aceite e 1 recusa fictícios. Pelo Teorema de Bayes, "
