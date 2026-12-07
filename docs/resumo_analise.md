@@ -21,9 +21,9 @@ Leitura: os ICs de Terror e Documentário nem se encostam. Por isso a nota é co
 **Simulação** (IC 95% com t de 29 gl = 2,045; 20 sugestões, 30 repetições):
 | Perfil | Com Bayes | Sem Bayes |
 |---|---|---|
-| Só Terror | 5,3 [4,3; 6,3] | 2,6 [2,2; 3,1] |
-| Ação/Ficção anos 80–90 | 12,4 [11,5; 13,3] | 7,1 [6,7; 7,6] |
-| Entretenimento Comédia/Romance | 12,9 [11,9; 14,0] | 8,8 [8,3; 9,3] |
+| Só Terror | 5,3 [4,3; 6,3] | 2,6 [2,2; 3,0] |
+| Ação/Ficção anos 80–90 | 12,4 [11,5; 13,3] | 7,1 [6,7; 7,5] |
+| Entretenimento Comédia/Romance | 12,9 [11,9; 13,9] | 8,8 [8,3; 9,3] |
 | Drama obra-prima 2000+ | 13,0 [12,2; 13,8] | 5,7 [5,2; 6,2] |
 | Controle aleatório | 5,9 [5,2; 6,6] | 5,9 [5,2; 6,6] |
 Nos perfis com gosto, os intervalos não se sobrepõem; no controle, são iguais.
