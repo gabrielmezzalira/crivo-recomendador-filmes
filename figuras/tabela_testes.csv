@@ -1,6 +1,0 @@
-teste,estatística,p-valor,tamanho de efeito,magnitude,n,"decisão (α=0,05)"
-Kruskal-Wallis: nota × gênero principal,"H(16) = 4,520.9","< 0,001",ε² = 0.137,médio,33056,rejeita H0
-Kruskal-Wallis: nota × década,H(6) = 992.3,"< 0,001",ε² = 0.030,pequeno,33393,rejeita H0
-Mann-Whitney (unilateral): nota indicados ao Oscar > não indicados,"U = 50,536,324","< 0,001",r = 0.540,grande,33393,rejeita H0
-"Mann-Whitney: idem, só filmes com votos ≥ Q3","U = 6,901,756","< 0,001",r = 0.470,médio,8646,rejeita H0
-Spearman: nota × votos,ρ = 0.302,"< 0,001",ρ = 0.302,médio,33393,rejeita H0

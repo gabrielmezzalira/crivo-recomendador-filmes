@@ -119,12 +119,13 @@ class Sessao:
         except KeyError:
             pct, n = float("nan"), 0
         frase = (
-            f"Nota {_fmt(f['nota_imdb'])} supera {math.floor(pct)}% dos {_milhar(n)} filmes de {g} da base"
+            f"Nota {_fmt(f['nota_imdb'])}, maior que a de {math.floor(pct)}% dos {_milhar(n)} filmes de {g} da base"
             + f", com {_fmt_votos(f['votos'])} votos (mais votado que {math.floor(f['pct_votos'])}% da base)"
-            + f" e nota ponderada WR {_fmt(f['wr'], 2)}"
+            + f" e nota ponderada {_fmt(f['wr'], 2)}"
         )
         if f["categoria"] == "obra-prima":
-            frase += f", acima do P90 ({_fmt(self.cortes['wr_p90'], 2)}) que define obra-prima"
+            frase += (", entre os 10% melhores (obra-prima)" if f["wr"] >= self.cortes["wr_p90"]
+                      else ", indicado ao Oscar e entre os 25% melhores (obra-prima)")
         elif f["categoria"] == "entretenimento":
             frase += " (popular e com nota típica: entretenimento)"
         # Bayes: se a preferência mexeu de verdade na posição, dizer por quê

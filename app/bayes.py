@@ -1,42 +1,29 @@
 """
-bayes.py — atualização bayesiana das preferências a cada Aceito / Quero outro.
+bayes.py — como o Crivo aprende com cada "Aceito" / "Quero outro".
 
-MODELO (o mesmo texto está no README, seção "Fórmula"):
+Para cada característica (gênero, década, categoria) e cada valor dela
+(ex.: gênero = Terror):
 
-Para cada dimensão d ∈ {gênero, década, categoria} e cada valor v dessa
-dimensão (ex.: d = gênero, v = Terror):
+  P(v)            proporção de filmes da base com o valor v.
 
-  Priori      P(v)        = proporção de filmes da base com o valor v
-                            (gênero: participação de v no total de rótulos de
-                            grupo; década e categoria: frequência relativa).
+  P(aceite | v)   frequência de aceites entre os filmes com v que já sugerimos,
+                  começando com 1 aceite e 1 recusa fictícios:
+                      (aceites + 1) / (sugestões + 2)
+                  Antes de qualquer resposta, vale 1/2 para todo v.
+                  (No código: alfa conta aceites + 1 e beta conta recusas + 1.
+                  No gênero, um filme com k gêneros dá 1/k de crédito a cada um.)
 
-  Parâmetro   θ_v = P(aceite | v), probabilidade de a pessoa aceitar um filme
-              com o valor v. Priori de θ_v: Beta(α0, β0) = Beta(1, 1) (uniforme,
-              ou seja, no começo não sabemos nada: E[θ_v] = 0,5 para todo v).
+  P(v | aceite)   Teorema de Bayes:
+                      P(aceite | v) · P(v) / Σ_u P(aceite | u) · P(u)
 
-  Verossim.   Cada sugestão é um ensaio de Bernoulli. Se o filme tem o valor v:
-                aceite  -> α_v += w      recusa -> β_v += w
-              w = 1 para década e categoria; w = 1/k para gênero, quando o
-              filme tem k grupos (o crédito do aceite é dividido entre eles).
-              Pela conjugação Beta–Bernoulli, a posteriori de θ_v continua Beta:
-                θ_v | dados ~ Beta(α_v, β_v),  E[θ_v] = α_v / (α_v + β_v)
+  Razão           P(v | aceite) / P(v) ("lift"): acima de 1, a pessoa aceita v
+                  mais do que o normal; abaixo de 1, menos. Usamos a razão para
+                  que gêneros muito comuns, como Drama, não subam só por serem comuns.
 
-  Posteriori  P(v | aceite) = E[θ_v] · P(v) / Σ_u E[θ_u] · P(u)      (Bayes)
-              = "dado que a pessoa aceita um filme, qual a chance de ele ser v".
-
-  Reordenação Usamos a razão posteriori/priori (lift):
-                lift(v) = P(v | aceite) / P(v) = E[θ_v] / P(aceite)
-              lift > 1: a pessoa aceita v mais do que a média; lift < 1: menos.
-              (Usar a razão em vez da posteriori pura evita que gêneros muito
-              frequentes na base, como Drama, ganhem só por serem comuns.)
-
-              pref(filme) = Σ_d log( média dos lift(v) para os valores v do filme em d )
-              score(filme) = z(WR) + λ · pref(filme)
-
-              z(WR) = WR padronizado entre os candidatos que passaram nos filtros.
-              λ (padrão 2) controla quanto o histórico pesa contra a qualidade.
-              Antes de qualquer resposta, todos os lift valem 1, pref = 0 e o
-              ranking é só pelo WR.
+  Fila            score = nota ponderada padronizada (z) + λ · Σ log(razão)
+                  λ (padrão 2) diz quanto as respostas pesam contra a nota.
+                  Antes de qualquer resposta, todas as razões valem 1 e a fila
+                  é só pela nota ponderada.
 """
 from __future__ import annotations
 

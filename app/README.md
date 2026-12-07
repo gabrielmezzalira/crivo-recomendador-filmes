@@ -22,7 +22,7 @@ Testes do módulo de streaming, sem rede: `python -m pytest test_streaming.py -q
 | `app.py` | Interface: perguntas na barra lateral, card do filme, botões Aceito / Quero outro, painel "o que o Crivo aprendeu" (priori × posteriori). |
 | `dados.py` | Carrega a base, calcula WR, categoria e percentis; filtros das perguntas. |
 | `estatistica.py` | WR, **cortes** de obra-prima/entretenimento e percentis por gênero. Lê `../dados/cortes.json` (gerado pela análise); sem ele, calcula cortes provisórios. |
-| `bayes.py` | Modelo Beta–Bernoulli das preferências e reordenação (fórmula abaixo). |
+| `bayes.py` | Aprendizado das preferências pelo Teorema de Bayes e reordenação (abaixo). |
 | `recomendador.py` | Sessão: filtros + ranking + próxima sugestão + justificativa em uma frase. |
 | `streaming.py` | **Módulo opcional** (TMDB, watch providers BR): cliente com novas tentativas, cache em disco e filtro. Desligado sem credencial. |
 | `test_streaming.py` | 15 testes do `streaming.py` com respostas simuladas da API (sem rede, sem chave). |
@@ -34,9 +34,9 @@ Testes do módulo de streaming, sem rede: `python -m pytest test_streaming.py -q
    streamings (só com credencial do TMDB). Esses são filtros **duros**.
 2. **Ranking inicial**: z(WR) entre os candidatos que passaram nos filtros.
 3. **Sugestão** do 1º da fila, com justificativa estatística, por exemplo:
-   > Nota 8,2 supera 99% dos 4.049 filmes de Terror da base, com 488 mil votos
-   > (mais votado que 99% da base) e nota ponderada WR 8,15, acima do P90 (7,47)
-   > que define obra-prima.
+   > Nota 8,2, maior que a de 99% dos 4.049 filmes de Terror da base, com 488 mil
+   > votos (mais votado que 99% da base) e nota ponderada 8,15, entre os 10%
+   > melhores (obra-prima).
 
    Depois de algumas respostas, a frase ganha o motivo bayesiano
    ("subiu na fila porque você aceita gênero Ficção científica 1,3x mais que a média").
@@ -101,21 +101,20 @@ cortes provisórios (P90 na base inteira, sem a regra do Oscar).
 **Percentil na justificativa**: % de filmes do mesmo grupo de gênero com nota
 estritamente menor (empates não contam).
 
-## Fórmula da atualização bayesiana (`bayes.py`)
-Dimensões d ∈ {gênero, década, categoria}; v = valor da dimensão (ex.: Terror).
+## Como o Crivo aprende (`bayes.py`)
+Para cada característica (gênero, década, categoria) e cada valor v dela (ex.: Terror):
 
 | Peça | Definição |
 |---|---|
-| Priori P(v) | Proporção de v na base (gênero: participação nos rótulos de grupo). |
-| θ_v = P(aceite \| v) | Priori Beta(1, 1): no início, E[θ_v] = 0,5 para todo v. |
-| Verossimilhança | Cada sugestão é um ensaio de Bernoulli. Aceite: α_v += w; recusa: β_v += w, para cada valor v do filme (w = 1/k no gênero, se o filme tem k grupos; w = 1 nas outras). Por conjugação, θ_v \| dados ~ Beta(α_v, β_v). |
-| Posteriori | P(v \| aceite) = E[θ_v]·P(v) / Σ_u E[θ_u]·P(u) |
-| Lift | lift(v) = P(v \| aceite) / P(v) |
-| Score | score = z(WR) + λ · Σ_d log(média dos lift dos valores do filme em d), λ = 2 |
+| P(v) | Proporção de filmes com v na base. |
+| P(aceite \| v) | (aceites de v + 1) / (sugestões de v + 2): frequência de aceites, começando com 1 aceite e 1 recusa fictícios. No gênero, um filme com k gêneros dá 1/k de crédito a cada um. |
+| P(v \| aceite) | Teorema de Bayes: P(aceite \| v)·P(v) / Σ_u P(aceite \| u)·P(u) |
+| Razão | P(v \| aceite) / P(v): acima de 1, a pessoa aceita v mais do que o normal. |
+| Fila | nota ponderada padronizada (z) + λ · Σ log(razão), λ = 2 |
 
-Usamos o lift (posteriori ÷ priori), e não a posteriori pura, para que gêneros
-frequentes na base (Drama, Comédia) não subam só por serem comuns. Sem
-respostas, todos os lift = 1 e o ranking é só o WR.
+Usamos a razão, e não só P(v | aceite), para que gêneros comuns na base (Drama,
+Comédia) não subam só por serem comuns. Sem respostas, todas as razões valem 1 e
+a fila é só pela nota ponderada.
 
 ## Testes com perfis simulados (`python simular.py`)
 Cada robô responde às perguntas (filtros) e tem um **gosto oculto**: aceita com
@@ -131,7 +130,7 @@ repetições por perfil; comparação com o mesmo ranking sem Bayes (λ = 0).
 | Controle: aceita 30% ao acaso | 5,9 | 5,9 | 3ª / 3ª |
 
 Leitura: quando existe um padrão nas respostas, o Bayes aumenta os aceites de
-40% a 130%; quando as respostas são aleatórias (controle), não piora nada. O
+46% a 129%; quando as respostas são aleatórias (controle), não piora nada. O
 perfil Terror com filtros soltos é o que aprende mais devagar (5 em 20): só ~12%
 dos 28 mil candidatos são de Terror, e λ = 2 ainda deixa a qualidade pesar.
 Ressalva: o robô é idealizado (gosto fixo e probabilidades escolhidas por nós);
@@ -142,7 +141,7 @@ Começar, 2 recusas e 2 aceites, sem erros (`screenshot_app.png`).
 ## Suposições desta versão (trocar quando houver decisão do grupo)
 - **Cortes**: vêm da análise (`../dados/cortes.json`). Se ela mudar os cortes, basta
   regerar o JSON; o app relê ao reiniciar.
-- **λ = 2** e priori **Beta(1, 1)** escolhidos a olho e validados só pela
+- **λ = 2** e o começo com 1 aceite e 1 recusa fictícios escolhidos a olho e validados só pela
   simulação; ajustáveis no app ("Ajuste avançado").
 - As perguntas são filtros duros; o Bayes atua **dentro** do conjunto filtrado
   (se você escolheu só 1980, a década não tem o que aprender).
